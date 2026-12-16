@@ -24,6 +24,7 @@ let
     let
       asset =
         {
+          "aarch64-darwin" = "pdfium-mac-arm64";
           "x86_64-linux" = "pdfium-linux-x64";
           "aarch64-linux" = "pdfium-linux-arm64";
         }
@@ -31,6 +32,7 @@ let
 
       hash =
         {
+          "pdfium-mac-arm64" = "sha256-lUzTFf99fsUYJMxiia0bAKCYFTPLl2Klb9EivKoSzSc=";
           "pdfium-linux-x64" = "sha256-r5byH9jp1TlVAT2tHRewA9ASACXnh7fOYRpoXVcodZQ=";
           "pdfium-linux-arm64" = "sha256-6B7ER90ACX6y/CbP+IvlPqMhSVcRpDr56ntQvr3qkiY=";
         }
@@ -156,6 +158,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [ daspk04 ];
     platforms = [
+      "aarch64-darwin"
       "x86_64-linux"
       "aarch64-linux"
     ];
