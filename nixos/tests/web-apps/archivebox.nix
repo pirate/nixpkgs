@@ -26,6 +26,7 @@
         try:
             machine.wait_for_unit("archivebox.service", timeout=timedelta(seconds=90))
             machine.wait_for_open_port(8000, timeout=timedelta(seconds=90))
+            machine.wait_for_open_port(1491, timeout=timedelta(seconds=90))
         except Exception:
             machine.succeed("systemctl status archivebox.service --no-pager || true")
             machine.succeed("journalctl -u archivebox.service -n 200 --no-pager || true")

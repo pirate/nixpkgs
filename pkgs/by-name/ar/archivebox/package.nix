@@ -2,11 +2,11 @@
   lib,
   stdenv,
   python3,
-  fetchPypi,
   fetchFromGitHub,
   wget,
   git,
   ripgrep,
+  sonic-server,
   postlight-parser,
   readability-extractor,
   chromium,
@@ -18,7 +18,6 @@
   poppler-utils,
   gallery-dl,
   unzip,
-  runtimeShell,
   versionCheckHook,
   nix-update-script,
   # Extra Python packages to add to the archivebox environment (e.g., abx-compatible plugins)
@@ -35,18 +34,6 @@ let
       daphne = super.daphne.overridePythonAttrs (oldAttrs: {
         patches = (oldAttrs.patches or [ ]) ++ [ ./daphne-startup-cleanup.patch ];
       });
-      # abx-dl excludes psutil 7.2.2; align every ArchiveBox dependency path.
-      psutil = super.psutil.overridePythonAttrs (oldAttrs: rec {
-        version = "7.2.1";
-        src = fetchPypi {
-          pname = oldAttrs.pname;
-          inherit version;
-          hash = "sha256-91g67FkEhbQ8pgHdnOoNzWW9e7IdMO9N2/Tqa17RvdM=";
-        };
-        meta = oldAttrs.meta // {
-          changelog = "https://github.com/giampaolo/psutil/blob/release-${version}/HISTORY.rst";
-        };
-      });
     };
   };
   pythonDependencies =
@@ -61,17 +48,19 @@ let
       django-signal-webhooks
       django-admin-data-views
       django-object-actions
-      django-taggit
       bleach
 
       ### CLI / Logging
       click
       rich
       rich-click
-      ipython
+      # abx-dl excludes psutil 7.2.2. Keep IPython on the same version without
+      # rebuilding mypy and its dependents across the entire Python package set.
+      (ipython.override { psutil = abx-dl.psutil; })
 
       ### Host OS / System
       supervisor
+      abx-dl.psutil
       platformdirs
       py-machineid
       atomicwrites
@@ -146,21 +135,11 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     versionCheckHook
   ];
 
-  # The mercury hook needs a postlight-parser executable that reports its
-  # version (for abxpkg) and has the parser's dist/ next to it (it loads
-  # dist/mercury.js directly). Upstream's CLI prints no version, so wrap it.
+  # Mercury resolves dist/mercury.js relative to the real CLI. Preserve the
+  # declared executable name so abxpkg uses the plugin's version metadata.
   postInstall = ''
-    mercury=$out/libexec/archivebox/postlight-parser
-    mkdir -p $mercury
-    ln -s ${postlight-parser}/lib/node_modules/@postlight/parser/dist $mercury/dist
-    cat > $mercury/postlight-parser <<EOF
-    #!${runtimeShell}
-    case "\$1" in
-      --version | -v | -V) echo "postlight-parser ${postlight-parser.version}"; exit 0 ;;
-    esac
-    exec ${lib.getExe nodejs} ${postlight-parser}/lib/node_modules/@postlight/parser/cli.js "\$@"
-    EOF
-    chmod +x $mercury/postlight-parser
+    mkdir -p $out/libexec/archivebox
+    ln -s ${postlight-parser}/lib/node_modules/@postlight/parser/cli.js $out/libexec/archivebox/postlight-parser
   '';
 
   makeWrapperArgs = [
@@ -170,6 +149,8 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     ":"
     "${lib.makeBinPath [
       python.pkgs.supervisor
+      # The collection supervisor resolves Sonic by name when starting workers.
+      sonic-server
       # Chrome Web Store extensions (singlefile, ublock, ...) are unpacked with unzip.
       unzip
       # Several JavaScript hooks look up `node` on PATH.
@@ -233,11 +214,7 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     "${lib.getExe readability-extractor}"
     "--set-default"
     "MERCURY_BINARY"
-    "${placeholder "out"}/libexec/archivebox/postlight-parser/postlight-parser"
-    # No Sonic server is shipped; ripgrep is the default search backend.
-    "--set-default"
-    "SEARCH_BACKEND_SONIC_ENABLED"
-    "False"
+    "${placeholder "out"}/libexec/archivebox/postlight-parser"
     # LiteParse always requires tesseract and imagemagick (even with OCR off);
     # leave it opt-in to keep the closure small.
     "--set-default"

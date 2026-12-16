@@ -20,10 +20,9 @@ buildPythonPackage (finalAttrs: {
   };
 
   postPatch = ''
-    # Relax upstream build-system and runtime pins to use nixpkgs versions
+    # ArchiveBox 0.9.73 still pins abxbus from before its uv_build 0.13 support.
     substituteInPlace pyproject.toml \
-      --replace-fail '"uv_build>=0.11.11,<0.12.0"' '"uv_build"' \
-      --replace-fail '"pydantic>=2.13.4"' '"pydantic>=2.0.0"'
+      --replace-fail 'uv_build>=0.11.11,<0.12.0' 'uv_build>=0.11.11,<0.14.0'
   '';
 
   build-system = [

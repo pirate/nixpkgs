@@ -74,6 +74,8 @@ buildPythonPackage (finalAttrs: {
 
   pythonImportsCheck = [ "abx_dl" ];
 
+  passthru.psutil = psutilForAbxDl;
+
   meta = {
     changelog = "https://github.com/ArchiveBox/abx-dl/releases";
     description = "One-shot CLI downloader powered by the ArchiveBox plugin ecosystem";
