@@ -7,6 +7,10 @@
   git,
   ripgrep,
   sonic-server,
+  liteparse,
+  tesseract,
+  imagemagick,
+  opencode,
   postlight-parser,
   readability-extractor,
   chromium,
@@ -25,6 +29,7 @@
 }:
 
 let
+  withOpenCode = lib.meta.availableOn stdenv.hostPlatform opencode;
   python = python3.override {
     self = python;
     packageOverrides = _: super: {
@@ -147,15 +152,19 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     "--prefix"
     "PATH"
     ":"
-    "${lib.makeBinPath [
-      python.pkgs.supervisor
-      # The collection supervisor resolves Sonic by name when starting workers.
-      sonic-server
-      # Chrome Web Store extensions (singlefile, ublock, ...) are unpacked with unzip.
-      unzip
-      # Several JavaScript hooks look up `node` on PATH.
-      nodejs
-    ]}"
+    "${lib.makeBinPath (
+      [
+        python.pkgs.supervisor
+        # The collection supervisor resolves Sonic by name when starting workers.
+        sonic-server
+        # Chrome Web Store extensions (singlefile, ublock, ...) are unpacked with unzip.
+        unzip
+        # Several JavaScript hooks look up `node` on PATH.
+        nodejs
+      ]
+      # The 0.9.73 OpenCode runtime also looks up the configured name on PATH.
+      ++ lib.optional withOpenCode opencode
+    )}"
     # PEP 723 hooks launched through abxpkg run in an isolated interpreter.
     # Expose ArchiveBox's declared Python dependencies to those hook processes.
     "--prefix"
@@ -173,7 +182,7 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     "--set-default"
     "NPM_BINARY"
     "${lib.getExe' nodejs "npm"}"
-    # Pure JavaScript helpers (puppeteer, defuddle, liteparse, ...) are still
+    # Pure JavaScript helpers (puppeteer, defuddle, ...) are still
     # installed into the data directory at runtime with pnpm, and Python
     # helpers (forum-dl, papers-dl, trafilatura, ...) with uv.
     "--set-default"
@@ -215,11 +224,22 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     "--set-default"
     "MERCURY_BINARY"
     "${placeholder "out"}/libexec/archivebox/postlight-parser"
-    # LiteParse always requires tesseract and imagemagick (even with OCR off);
-    # leave it opt-in to keep the closure small.
+  ]
+  ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
     "--set-default"
-    "LITEPARSE_ENABLED"
-    "False"
+    "LITEPARSE_BINARY"
+    "${lib.getExe liteparse}"
+    "--set-default"
+    "LITEPARSE_TESSERACT_BINARY"
+    "${lib.getExe tesseract}"
+    "--set-default"
+    "LITEPARSE_IMAGEMAGICK_BINARY"
+    "${lib.getExe imagemagick}"
+  ]
+  ++ lib.optionals withOpenCode [
+    "--set-default"
+    "OPENCODE_BINARY"
+    "${lib.getExe opencode}"
   ]
   ++ (
     if (lib.meta.availableOn stdenv.hostPlatform chromium) then
