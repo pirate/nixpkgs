@@ -1,7 +1,7 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   hatchling,
   click,
   packaging,
@@ -17,9 +17,11 @@ buildPythonPackage (finalAttrs: {
   version = "1.13.214";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit (finalAttrs) pname version;
-    hash = "sha256-8cPqiX1UyRPcngUPwpLqwxGAeg2WXpzTHUUkN2oCRVg=";
+  src = fetchFromGitHub {
+    owner = "ArchiveBox";
+    repo = "abxpkg";
+    rev = "f16c2a227310fd73f6d8b9f46cb8e632b795f937";
+    hash = "sha256-wy8Cne5h6wqpKxufcEN8OXU8o3ryfxQm9imaRbxI31w=";
   };
 
   build-system = [

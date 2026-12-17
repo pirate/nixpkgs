@@ -44,8 +44,8 @@ buildPythonPackage (finalAttrs: {
   src = fetchFromGitHub {
     owner = "ArchiveBox";
     repo = "abx-plugins";
-    rev = "9757d4c14c187e421afdc9ba15beba76116850eb";
-    hash = "sha256-l8IBMDLcI5o3MrZEVJeMFamxurxTHtkD9S1B6lyt7ks=";
+    rev = "75369b29f12d878305aa817aa7416d0effd5929f";
+    hash = "sha256-LTYvIs8jlnYRtYQ3Z8GsnUZbHhloY5x5qJWwrl55ZgU=";
   };
 
   build-system = [

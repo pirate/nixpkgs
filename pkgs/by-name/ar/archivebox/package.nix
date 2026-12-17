@@ -23,6 +23,12 @@
   ffmpeg-headless,
   poppler-utils,
   gallery-dl,
+  defuddle,
+  readability-extractor,
+  playwright-driver,
+  opentimestamps-client,
+  opendataloader-pdf,
+  jre,
   unzip,
   versionCheckHook,
   nix-update-script,
@@ -32,6 +38,7 @@
 
 let
   opencode = callPackage ./opencode.nix { };
+  forum-dl = callPackage ./forum-dl.nix { python3Packages = python.pkgs; };
   withOpenCode = lib.meta.availableOn stdenv.hostPlatform opencode;
   python = python3.override {
     self = python;
@@ -87,6 +94,7 @@ let
 
       ### Parsers
       pillow
+      feedparser
       markdown
       regex
       tldextract
@@ -167,6 +175,15 @@ python.pkgs.buildPythonApplication (finalAttrs: {
         ffmpeg-headless
         poppler-utils
         gallery-dl
+        defuddle
+        readability-extractor
+        forum-dl
+        python3.pkgs.trafilatura
+        opentimestamps-client
+      ]
+      ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform opendataloader-pdf) [
+        opendataloader-pdf
+        jre
       ]
       ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
         liteparse
@@ -181,6 +198,10 @@ python.pkgs.buildPythonApplication (finalAttrs: {
       ]
       ++ lib.optional (lib.meta.availableOn stdenv.hostPlatform chromium) chromium
     )}"
+    "--prefix"
+    "NODE_PATH"
+    ":"
+    "${playwright-driver.playwright}/lib/node_modules"
     "--set-default"
     "ARCHIVEBOX_COMMIT_HASH"
     finalAttrs.src.rev
