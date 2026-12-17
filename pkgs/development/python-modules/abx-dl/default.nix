@@ -1,7 +1,7 @@
 {
   lib,
   buildPythonPackage,
-  fetchFromGitHub,
+  fetchPypi,
   pdm-backend,
   abxbus,
   abxpkg,
@@ -17,14 +17,13 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "abx-dl";
-  version = "1.14.29";
+  version = "1.14.30";
   pyproject = true;
 
-  src = fetchFromGitHub {
-    owner = "ArchiveBox";
-    repo = "abx-dl";
-    rev = "e1602f98fac61a7bde575b27731feafbac4682d4";
-    hash = "sha256-VuTtZDl2lYJZeg1P3LuIHOFSHN4vq8WfNraSwvVMr3Q=";
+  src = fetchPypi {
+    pname = "abx_dl";
+    inherit (finalAttrs) version;
+    hash = "sha256-JCiIHFzcp/AQmAecEaHrsEuiYRLHh4ImRHZa2EQn8I0=";
   };
 
   build-system = [

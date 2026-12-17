@@ -108,14 +108,14 @@ in
 
 python.pkgs.buildPythonApplication (finalAttrs: {
   pname = "archivebox";
-  version = "0.9.80rc187";
+  version = "0.9.80rc188";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ArchiveBox";
     repo = "ArchiveBox";
-    rev = "53183f995243124ef0185f79297aa684ac5b1bbb";
-    hash = "sha256-xMWKuHNX3wQeDsMhL42MijEQazzKfYZC1O+Y3yIcH+w=";
+    rev = "b9f90adc8d0a0693c6d7d5f3d7ee9cad9695da5e";
+    hash = "sha256-Dra+h2siH/sHbzqV6ND9XkEEaYzc3VKJ6lXca/laS2Q=";
   };
 
   build-system = with python.pkgs; [
