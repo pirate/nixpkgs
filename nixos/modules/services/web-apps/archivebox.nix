@@ -73,65 +73,15 @@ in
     };
 
     settings = mkOption {
-      type = types.submodule {
-        freeformType = types.attrsOf (
-          types.nullOr (
-            types.oneOf [
-              types.bool
-              types.int
-              types.str
-            ]
-          )
-        );
-        options = {
-          PUBLIC_INDEX = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Allow unauthenticated access to the snapshot index.";
-          };
-          PUBLIC_SNAPSHOTS = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Allow unauthenticated access to snapshot content.";
-          };
-          PUBLIC_ADD_VIEW = mkOption {
-            type = types.bool;
-            default = false;
-            description = "Allow unauthenticated users to submit new URLs for archiving.";
-          };
-          TIMEOUT = mkOption {
-            type = types.int;
-            default = 60;
-            description = "Default timeout in seconds for individual archiving operations.";
-          };
-          CHECK_SSL_VALIDITY = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Validate TLS certificates when archiving HTTPS URLs.";
-          };
-          SERVER_SECURITY_MODE = mkOption {
-            type = types.enum [
-              "safe-subdomains-fullreplay"
-              "safe-onedomain-nojsreplay"
-              "unsafe-onedomain-noadmin"
-              "danger-onedomain-fullreplay"
-            ];
-            default = "safe-subdomains-fullreplay";
-            description = ''
-              Controls how archived content is served.
-
-              - `safe-subdomains-fullreplay` (default): Archived pages are replayed on isolated
-                subdomains (`snap-*.archivebox.localhost`), providing XSS isolation.
-                Requires wildcard DNS and a reverse proxy that supports wildcard virtual hosts.
-              - `safe-onedomain-nojsreplay`: All content served under one domain with JavaScript
-                disabled in replays. Safe without wildcard DNS.
-              - `unsafe-onedomain-noadmin`: One domain, JS replay enabled, admin UI moved.
-                Only use in trusted private networks.
-              - `danger-onedomain-fullreplay`: Full replay on one domain. Not recommended.
-            '';
-          };
-        };
-      };
+      type = types.attrsOf (
+        types.nullOr (
+          types.oneOf [
+            types.bool
+            types.int
+            types.str
+          ]
+        )
+      );
       default = { };
       description = ''
         ArchiveBox configuration passed as environment variables to the service.
@@ -213,16 +163,11 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
 
-      environment = {
-        DATA_DIR = cfg.dataDir;
-        BIND_ADDR = "${cfg.listenAddress}:${toString cfg.port}";
-      }
-      // builtins.listToAttrs (
-        lib.mapAttrsToList (
-          k: v:
-          lib.nameValuePair k (if builtins.isBool v then (if v then "True" else "False") else toString v)
-        ) (lib.filterAttrs (_: v: v != null) cfg.settings)
-      );
+      # WorkingDirectory selects the collection. Export only settings the
+      # administrator supplied so ArchiveBox owns the defaults.
+      environment = lib.mapAttrs (
+        _: value: if builtins.isBool value then lib.boolToString value else toString value
+      ) (lib.filterAttrs (_: value: value != null) cfg.settings);
 
       serviceConfig = {
         User = "archivebox";
