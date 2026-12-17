@@ -17,6 +17,14 @@ let
     types
     ;
 
+  # Only pass a server argument for an explicit listen option. Otherwise
+  # ArchiveBox reads BIND_ADDR from its own configuration.
+  explicitBind = cfg.listenAddress != null || cfg.port != null;
+  listenAddress = lib.defaultTo "127.0.0.1" cfg.listenAddress;
+  port = lib.defaultTo 5797 cfg.port;
+  bind = "${listenAddress}:${toString port}";
+  proxyAddress = if explicitBind then bind else lib.defaultTo bind (cfg.settings.BIND_ADDR or null);
+
   # Build the final archivebox package with any user-supplied extra packages
   finalPackage = cfg.package.override {
     extraPackages = cfg.extraPackages;
@@ -35,14 +43,14 @@ in
     };
 
     listenAddress = mkOption {
-      type = types.str;
-      default = "127.0.0.1";
+      type = types.nullOr types.str;
+      default = null;
       description = "IP address to bind the ArchiveBox server to.";
     };
 
     port = mkOption {
-      type = types.port;
-      default = 8000;
+      type = types.nullOr types.port;
+      default = null;
       description = "Port for the ArchiveBox server to listen on.";
     };
 
@@ -73,65 +81,15 @@ in
     };
 
     settings = mkOption {
-      type = types.submodule {
-        freeformType = types.attrsOf (
-          types.nullOr (
-            types.oneOf [
-              types.bool
-              types.int
-              types.str
-            ]
-          )
-        );
-        options = {
-          PUBLIC_INDEX = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Allow unauthenticated access to the snapshot index.";
-          };
-          PUBLIC_SNAPSHOTS = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Allow unauthenticated access to snapshot content.";
-          };
-          PUBLIC_ADD_VIEW = mkOption {
-            type = types.bool;
-            default = false;
-            description = "Allow unauthenticated users to submit new URLs for archiving.";
-          };
-          TIMEOUT = mkOption {
-            type = types.int;
-            default = 60;
-            description = "Default timeout in seconds for individual archiving operations.";
-          };
-          CHECK_SSL_VALIDITY = mkOption {
-            type = types.bool;
-            default = true;
-            description = "Validate TLS certificates when archiving HTTPS URLs.";
-          };
-          SERVER_SECURITY_MODE = mkOption {
-            type = types.enum [
-              "safe-subdomains-fullreplay"
-              "safe-onedomain-nojsreplay"
-              "unsafe-onedomain-noadmin"
-              "danger-onedomain-fullreplay"
-            ];
-            default = "safe-subdomains-fullreplay";
-            description = ''
-              Controls how archived content is served.
-
-              - `safe-subdomains-fullreplay` (default): Archived pages are replayed on isolated
-                subdomains (`snap-*.archivebox.localhost`), providing XSS isolation.
-                Requires wildcard DNS and a reverse proxy that supports wildcard virtual hosts.
-              - `safe-onedomain-nojsreplay`: All content served under one domain with JavaScript
-                disabled in replays. Safe without wildcard DNS.
-              - `unsafe-onedomain-noadmin`: One domain, JS replay enabled, admin UI moved.
-                Only use in trusted private networks.
-              - `danger-onedomain-fullreplay`: Full replay on one domain. Not recommended.
-            '';
-          };
-        };
-      };
+      type = types.attrsOf (
+        types.nullOr (
+          types.oneOf [
+            types.bool
+            types.int
+            types.str
+          ]
+        )
+      );
       default = { };
       description = ''
         ArchiveBox configuration passed as environment variables to the service.
@@ -172,7 +130,7 @@ in
           {option}`services.archivebox.nginx.domain` that proxies to the local
           ArchiveBox server.
 
-          For the default `safe-subdomains-fullreplay` security mode you will also
+          For the `safe-subdomains-fullreplay` security mode you will also
           need a wildcard DNS entry (`*.domain`) pointing to the same host so that
           snapshot subdomains resolve correctly.
         '';
@@ -213,16 +171,11 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
 
-      environment = {
-        DATA_DIR = cfg.dataDir;
-        BIND_ADDR = "${cfg.listenAddress}:${toString cfg.port}";
-      }
-      // builtins.listToAttrs (
-        lib.mapAttrsToList (
-          k: v:
-          lib.nameValuePair k (if builtins.isBool v then (if v then "True" else "False") else toString v)
-        ) (lib.filterAttrs (_: v: v != null) cfg.settings)
-      );
+      # WorkingDirectory selects the collection. Export only settings the
+      # administrator supplied so ArchiveBox owns the defaults.
+      environment = lib.mapAttrs (
+        _: value: if builtins.isBool value then lib.boolToString value else toString value
+      ) (lib.filterAttrs (_: value: value != null) cfg.settings);
 
       serviceConfig = {
         User = "archivebox";
@@ -234,7 +187,8 @@ in
         EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
 
         ExecStartPre = "${lib.getExe finalPackage} init --quick";
-        ExecStart = "${lib.getExe finalPackage} server ${cfg.listenAddress}:${toString cfg.port}";
+        ExecStart =
+          "${lib.getExe finalPackage} server" + lib.optionalString explicitBind " ${lib.escapeShellArg bind}";
         Restart = "on-failure";
         RestartSec = "5s";
 
@@ -291,7 +245,7 @@ in
       enable = true;
       virtualHosts.${cfg.nginx.domain} = {
         locations."/" = {
-          proxyPass = "http://${cfg.listenAddress}:${toString cfg.port}";
+          proxyPass = "http://${proxyAddress}";
           proxyWebsockets = true;
           extraConfig = ''
             proxy_set_header Host $host;

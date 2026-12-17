@@ -17,14 +17,14 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "abx-dl";
-  version = "1.14.30";
+  version = "1.14.33";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ArchiveBox";
     repo = "abx-dl";
-    rev = "4859fc7ed2efa8b6437458c2aa4bee72b6cab3cd";
-    hash = "sha256-nPX+7/F1ZoRgf3L5Nm2tbxVvVY8lFpN/lccL/TWeWrQ=";
+    rev = "d3da52cda014e7f25b8d0c90f2e191dbb2da7d22";
+    hash = "sha256-ldX1GL+eLwccC4xI0oH38DCy2CiuqbZWFduauP8Mnug=";
   };
 
   build-system = [

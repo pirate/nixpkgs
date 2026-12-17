@@ -4,9 +4,9 @@
   python3,
   fetchFromGitHub,
   callPackage,
+  buildEnv,
   wget,
   git,
-  ripgrep,
   sonic-server,
   liteparse,
   tesseract,
@@ -48,6 +48,57 @@ let
   python = python3.override {
     self = python;
     packageOverrides = callPackage ./python-packages.nix { };
+  };
+  # Keep the tools on the normal Python application dependency path without
+  # mixing the Python CLIs' private libraries into ArchiveBox's interpreter.
+  tools = buildEnv {
+    name = "archivebox-tools";
+    pathsToLink = [
+      "/bin"
+      "/lib/node_modules"
+    ];
+    paths = [
+      sonic-server
+      git
+      wget
+      unzip
+      nodejs
+      abxbus-js
+      playwright-driver.playwright
+      # Match abxpkg’s pnpm major for optional browser dependencies.
+      pnpm_10
+      gnused
+      uv
+      yt-dlp
+      ffmpeg-headless
+      poppler-utils
+      gallery-dl
+      defuddle
+      readability-extractor
+      forum-dl
+      mercury-parser
+      papers-dl
+      podcast-archiver
+      sharepoint-to-text
+      python3.pkgs.trafilatura
+      opentimestamps-client
+    ]
+    ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform opendataloader-pdf) [
+      opendataloader-pdf
+      jre
+    ]
+    ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
+      liteparse
+      tesseract
+      imagemagick
+      libjxl
+    ]
+    ++ lib.optionals withOpenCode [
+      opencode
+      jq
+      file
+    ]
+    ++ lib.optional (lib.meta.availableOn stdenv.hostPlatform chromium) chromium;
   };
   pythonDependencies =
     with python.pkgs;
@@ -121,14 +172,14 @@ in
 
 python.pkgs.buildPythonApplication (finalAttrs: {
   pname = "archivebox";
-  version = "0.9.80rc197";
+  version = "0.9.80rc225";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ArchiveBox";
     repo = "ArchiveBox";
-    rev = "d60dc67124ed8912239aa2e5c2da278c517b2ec5";
-    hash = "sha256-iW4bdQbWDsD6FczZt7dMurmudE/lqkKGIabP66P5Uf8=";
+    rev = "4662d79025e6de272f87dc2b0021cddebbc0fe7e";
+    hash = "sha256-+RaxR+rt3CLcT8Y/rWRuDiAJyV8FlYL9hfsn88xJIrs=";
   };
 
   build-system = with python.pkgs; [
@@ -137,7 +188,7 @@ python.pkgs.buildPythonApplication (finalAttrs: {
 
   # Dependencies are ordered the same way that upstream does in their pyproject.toml
   # so that it is easier to tell if dependencies are added/removed on upgrade
-  dependencies = pythonDependencies;
+  dependencies = pythonDependencies ++ [ tools ];
 
   optional-dependencies = {
     ldap = with python.pkgs; [
@@ -155,76 +206,6 @@ python.pkgs.buildPythonApplication (finalAttrs: {
 
   nativeInstallCheckInputs = [
     versionCheckHook
-  ];
-
-  # Use normal executable discovery. ArchiveBox honors user-specified
-  # *_BINARY paths and installs missing Python and JavaScript helpers itself.
-  makeWrapperArgs = [
-    "--prefix"
-    "PATH"
-    ":"
-    "${lib.makeBinPath (
-      [
-        python.pkgs.supervisor
-        sonic-server
-        git
-        wget
-        unzip
-        ripgrep
-        nodejs
-        # Match abxpkg’s pnpm major for optional browser dependencies.
-        pnpm_10
-        gnused
-        uv
-        yt-dlp
-        ffmpeg-headless
-        poppler-utils
-        gallery-dl
-        defuddle
-        readability-extractor
-        forum-dl
-        mercury-parser
-        papers-dl
-        podcast-archiver
-        sharepoint-to-text
-        python3.pkgs.trafilatura
-        opentimestamps-client
-      ]
-      ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform opendataloader-pdf) [
-        opendataloader-pdf
-        jre
-      ]
-      ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
-        liteparse
-        tesseract
-        imagemagick
-        libjxl
-      ]
-      ++ lib.optionals withOpenCode [
-        opencode
-        jq
-        file
-      ]
-      ++ lib.optional (lib.meta.availableOn stdenv.hostPlatform chromium) chromium
-    )}"
-    "--prefix"
-    "NODE_PATH"
-    ":"
-    (lib.makeSearchPath "lib/node_modules" [
-      abxbus-js
-      playwright-driver.playwright
-    ])
-    "--set-default"
-    "ARCHIVEBOX_COMMIT_HASH"
-    finalAttrs.src.rev
-    "--set-default"
-    "UV_PYTHON_DOWNLOADS"
-    "never"
-  ]
-  ++ lib.optionals (!lib.meta.availableOn stdenv.hostPlatform chromium) [
-    "--set-default"
-    "CHROME_ENABLED"
-    "False"
   ];
 
   passthru = {
