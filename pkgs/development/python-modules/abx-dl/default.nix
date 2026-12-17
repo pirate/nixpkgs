@@ -1,7 +1,7 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   pdm-backend,
   abxbus,
   abxpkg,
@@ -10,39 +10,21 @@
   pydantic-settings,
   platformdirs,
   requests,
-  psutil,
   rich,
   rich-click,
   pytestCheckHook,
 }:
 
-let
-  psutilForAbxDl =
-    if lib.versionAtLeast psutil.version "7.2.1" && psutil.version != "7.2.2" then
-      psutil
-    else
-      psutil.overridePythonAttrs (oldAttrs: rec {
-        version = "7.2.1";
-        src = fetchPypi {
-          pname = oldAttrs.pname;
-          inherit version;
-          hash = "sha256-91g67FkEhbQ8pgHdnOoNzWW9e7IdMO9N2/Tqa17RvdM=";
-        };
-        meta = oldAttrs.meta // {
-          changelog = "https://github.com/giampaolo/psutil/blob/release-${version}/HISTORY.rst";
-        };
-      });
-in
-
 buildPythonPackage (finalAttrs: {
   pname = "abx-dl";
-  version = "1.13.127";
+  version = "1.14.29";
   pyproject = true;
 
-  src = fetchPypi {
-    pname = "abx_dl";
-    inherit (finalAttrs) version;
-    hash = "sha256-rWGkhy2i/dK7ToMPWduMggpvZz45oAYf1ybaKrPHrrw=";
+  src = fetchFromGitHub {
+    owner = "ArchiveBox";
+    repo = "abx-dl";
+    rev = "e1602f98fac61a7bde575b27731feafbac4682d4";
+    hash = "sha256-VuTtZDl2lYJZeg1P3LuIHOFSHN4vq8WfNraSwvVMr3Q=";
   };
 
   build-system = [
@@ -57,7 +39,7 @@ buildPythonPackage (finalAttrs: {
     pydantic-settings
     platformdirs
     requests
-    psutilForAbxDl
+    abx-plugins.psutil
     rich
     rich-click
   ];
@@ -73,8 +55,6 @@ buildPythonPackage (finalAttrs: {
   env.HOME = "/tmp";
 
   pythonImportsCheck = [ "abx_dl" ];
-
-  passthru.psutil = psutilForAbxDl;
 
   meta = {
     changelog = "https://github.com/ArchiveBox/abx-dl/releases";

@@ -11,19 +11,13 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "abxbus";
-  version = "2.5.74";
+  version = "2.5.109";
   pyproject = true;
 
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-0+nmCXBN2v3xuTXuAlR4lWvFzV8ZJTx4huDFYctgusM=";
+    hash = "sha256-S2FWFEE9Z9giFvbj7tK3y7Ie6G/EA78FV+0wO5VNWBA=";
   };
-
-  postPatch = ''
-    # ArchiveBox 0.9.73 still pins abxbus from before its uv_build 0.13 support.
-    substituteInPlace pyproject.toml \
-      --replace-fail 'uv_build>=0.11.11,<0.12.0' 'uv_build>=0.11.11,<0.14.0'
-  '';
 
   build-system = [
     uv-build

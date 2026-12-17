@@ -3,6 +3,7 @@
   stdenv,
   python3,
   fetchFromGitHub,
+  callPackage,
   wget,
   git,
   ripgrep,
@@ -10,13 +11,14 @@
   liteparse,
   tesseract,
   imagemagick,
-  opencode,
-  postlight-parser,
-  readability-extractor,
+  jq,
+  file,
+  libjxl,
   chromium,
   yt-dlp,
   nodejs,
-  pnpm,
+  pnpm_10,
+  gnused,
   uv,
   ffmpeg-headless,
   poppler-utils,
@@ -29,25 +31,22 @@
 }:
 
 let
+  opencode = callPackage ./opencode.nix { };
   withOpenCode = lib.meta.availableOn stdenv.hostPlatform opencode;
   python = python3.override {
     self = python;
-    packageOverrides = _: super: {
-      # ArchiveBox 0.9.x requires Django >= 6.0
-      django = super.django_6;
-      # Daphne's startup-timeout tests can leave a live server for multiprocessing shutdown to join.
-      daphne = super.daphne.overridePythonAttrs (oldAttrs: {
-        patches = (oldAttrs.patches or [ ]) ++ [ ./daphne-startup-cleanup.patch ];
-      });
-    };
+    packageOverrides = callPackage ./python-packages.nix { };
   };
   pythonDependencies =
     with python.pkgs;
     [
       ### Django libraries
-      setuptools
+      archiveboxSetuptools
       django
+      uvicorn
       daphne
+      autobahn
+      twisted
       django-ninja
       django-extensions
       django-signal-webhooks
@@ -61,11 +60,11 @@ let
       rich-click
       # abx-dl excludes psutil 7.2.2. Keep IPython on the same version without
       # rebuilding mypy and its dependents across the entire Python package set.
-      (ipython.override { psutil = abx-dl.psutil; })
+      (ipython.override { psutil = abx-plugins.psutil; })
 
       ### Host OS / System
       supervisor
-      abx-dl.psutil
+      abx-plugins.psutil
       platformdirs
       py-machineid
       atomicwrites
@@ -87,6 +86,10 @@ let
       sonic-client
 
       ### Parsers
+      pillow
+      markdown
+      regex
+      tldextract
       dateparser
       croniter
       tzdata
@@ -98,20 +101,21 @@ let
       abx-plugins
       abx-dl
     ]
+    ++ python.pkgs.uvicorn.optional-dependencies.standard
     ++ lib.flatten (lib.attrValues python.pkgs.abx-plugins.optional-dependencies)
     ++ (extraPackages python.pkgs);
 in
 
 python.pkgs.buildPythonApplication (finalAttrs: {
   pname = "archivebox";
-  version = "0.9.73";
+  version = "0.9.80rc187";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ArchiveBox";
     repo = "ArchiveBox";
-    rev = "6f5d2f60a01a7ca1171d3b3ddac3310d13c47fab";
-    hash = "sha256-gzg7CTUT0tD0LwRYT1MIFPPGR5Z70mwpSYenW8QMbGk=";
+    rev = "53183f995243124ef0185f79297aa684ac5b1bbb";
+    hash = "sha256-xMWKuHNX3wQeDsMhL42MijEQazzKfYZC1O+Y3yIcH+w=";
   };
 
   build-system = with python.pkgs; [
@@ -140,121 +144,55 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     versionCheckHook
   ];
 
-  # Mercury resolves dist/mercury.js relative to the real CLI. Preserve the
-  # declared executable name so abxpkg uses the plugin's version metadata.
-  postInstall = ''
-    mkdir -p $out/libexec/archivebox
-    ln -s ${postlight-parser}/lib/node_modules/@postlight/parser/cli.js $out/libexec/archivebox/postlight-parser
-  '';
-
+  # Use normal executable discovery. ArchiveBox honors user-specified
+  # *_BINARY paths and installs missing Python and JavaScript helpers itself.
   makeWrapperArgs = [
-    # ArchiveBox resolves supervisord through PATH before starting its workers.
     "--prefix"
     "PATH"
     ":"
     "${lib.makeBinPath (
       [
         python.pkgs.supervisor
-        # The collection supervisor resolves Sonic by name when starting workers.
         sonic-server
-        # Chrome Web Store extensions (singlefile, ublock, ...) are unpacked with unzip.
+        git
+        wget
         unzip
-        # Several JavaScript hooks look up `node` on PATH.
+        ripgrep
         nodejs
+        # Match abxpkg’s pnpm major. Mercury 3.1.2 uses two Git dependencies.
+        pnpm_10
+        gnused
+        uv
+        yt-dlp
+        ffmpeg-headless
+        poppler-utils
+        gallery-dl
       ]
-      # The 0.9.73 OpenCode runtime also looks up the configured name on PATH.
-      ++ lib.optional withOpenCode opencode
+      ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
+        liteparse
+        tesseract
+        imagemagick
+        libjxl
+      ]
+      ++ lib.optionals withOpenCode [
+        opencode
+        jq
+        file
+      ]
+      ++ lib.optional (lib.meta.availableOn stdenv.hostPlatform chromium) chromium
     )}"
-    # PEP 723 hooks launched through abxpkg run in an isolated interpreter.
-    # Expose ArchiveBox's declared Python dependencies to those hook processes.
-    "--prefix"
-    "PYTHONPATH"
-    ":"
-    "${python.pkgs.makePythonPath pythonDependencies}:${placeholder "out"}/${python.sitePackages}"
-    # abx-plugins resolves each tool through `<NAME>_BINARY` and installs
-    # anything missing at runtime. Binaries downloaded that way (Node.js,
-    # Chrome, ...) cannot run on NixOS, so point every plugin that is enabled
-    # by default at a Nix-provided binary. `--set-default` keeps them
-    # overridable from the environment / services.archivebox.settings.
     "--set-default"
-    "NODE_BINARY"
-    "${lib.getExe nodejs}"
-    "--set-default"
-    "NPM_BINARY"
-    "${lib.getExe' nodejs "npm"}"
-    # Pure JavaScript helpers (puppeteer, defuddle, ...) are still
-    # installed into the data directory at runtime with pnpm, and Python
-    # helpers (forum-dl, papers-dl, trafilatura, ...) with uv.
-    "--set-default"
-    "PNPM_BINARY"
-    "${lib.getExe pnpm}"
-    "--set-default"
-    "UV_BINARY"
-    "${lib.getExe uv}"
+    "ARCHIVEBOX_COMMIT_HASH"
+    finalAttrs.src.rev
     "--set-default"
     "UV_PYTHON_DOWNLOADS"
     "never"
-    "--set-default"
-    "UNZIP_BINARY"
-    "${lib.getExe unzip}"
-    "--set-default"
-    "RIPGREP_BINARY"
-    "${lib.getExe ripgrep}"
-    "--set-default"
-    "WGET_BINARY"
-    "${lib.getExe wget}"
-    "--set-default"
-    "GIT_BINARY"
-    "${lib.getExe git}"
-    "--set-default"
-    "YTDLP_BINARY"
-    "${lib.getExe yt-dlp}"
-    "--set-default"
-    "FFMPEG_BINARY"
-    "${lib.getExe ffmpeg-headless}"
-    "--set-default"
-    "GALLERYDL_BINARY"
-    "${lib.getExe gallery-dl}"
-    "--set-default"
-    "PDFTOPPM_BINARY"
-    "${lib.getExe' poppler-utils "pdftoppm"}"
-    "--set-default"
-    "READABILITY_BINARY"
-    "${lib.getExe readability-extractor}"
-    "--set-default"
-    "MERCURY_BINARY"
-    "${placeholder "out"}/libexec/archivebox/postlight-parser"
   ]
-  ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform liteparse) [
+  ++ lib.optionals (!lib.meta.availableOn stdenv.hostPlatform chromium) [
     "--set-default"
-    "LITEPARSE_BINARY"
-    "${lib.getExe liteparse}"
-    "--set-default"
-    "LITEPARSE_TESSERACT_BINARY"
-    "${lib.getExe tesseract}"
-    "--set-default"
-    "LITEPARSE_IMAGEMAGICK_BINARY"
-    "${lib.getExe imagemagick}"
-  ]
-  ++ lib.optionals withOpenCode [
-    "--set-default"
-    "OPENCODE_BINARY"
-    "${lib.getExe opencode}"
-  ]
-  ++ (
-    if (lib.meta.availableOn stdenv.hostPlatform chromium) then
-      [
-        "--set-default"
-        "CHROME_BINARY"
-        "${lib.getExe chromium}"
-      ]
-    else
-      [
-        "--set-default"
-        "CHROME_ENABLED"
-        "False"
-      ]
-  );
+    "CHROME_ENABLED"
+    "False"
+  ];
 
   passthru = {
     updateScript = nix-update-script { };

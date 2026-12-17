@@ -2,9 +2,13 @@
   lib,
   buildPythonPackage,
   fetchPypi,
+  fetchFromGitHub,
   hatchling,
   abxbus,
   abxpkg,
+  certifi,
+  psutil,
+  warcio,
   imagesize,
   httpx,
   rich-click,
@@ -14,15 +18,34 @@
   pytestCheckHook,
 }:
 
+let
+  psutilForPlugins =
+    if lib.versionAtLeast psutil.version "7.2.1" && psutil.version != "7.2.2" then
+      psutil
+    else
+      psutil.overridePythonAttrs (oldAttrs: rec {
+        version = "7.2.1";
+        src = fetchPypi {
+          pname = oldAttrs.pname;
+          inherit version;
+          hash = "sha256-91g67FkEhbQ8pgHdnOoNzWW9e7IdMO9N2/Tqa17RvdM=";
+        };
+        meta = oldAttrs.meta // {
+          changelog = "https://github.com/giampaolo/psutil/blob/release-${version}/HISTORY.rst";
+        };
+      });
+in
+
 buildPythonPackage (finalAttrs: {
   pname = "abx-plugins";
-  version = "1.13.162";
+  version = "1.14.67";
   pyproject = true;
 
-  src = fetchPypi {
-    pname = "abx_plugins";
-    inherit (finalAttrs) version;
-    hash = "sha256-h27ikNrMS1aC7no1vJ7AktZ+QZPGsDFO4SzFR16gyEU=";
+  src = fetchFromGitHub {
+    owner = "ArchiveBox";
+    repo = "abx-plugins";
+    rev = "9757d4c14c187e421afdc9ba15beba76116850eb";
+    hash = "sha256-l8IBMDLcI5o3MrZEVJeMFamxurxTHtkD9S1B6lyt7ks=";
   };
 
   build-system = [
@@ -32,10 +55,15 @@ buildPythonPackage (finalAttrs: {
   dependencies = [
     abxbus
     abxpkg
+    certifi
     imagesize
+    psutilForPlugins
+    warcio
     rich-click
     uv
   ];
+
+  passthru.psutil = psutilForPlugins;
 
   optional-dependencies.opencode = [
     httpx

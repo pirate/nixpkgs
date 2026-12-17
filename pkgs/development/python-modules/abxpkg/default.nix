@@ -3,6 +3,8 @@
   buildPythonPackage,
   fetchPypi,
   hatchling,
+  click,
+  packaging,
   platformdirs,
   pydantic,
   rich-click,
@@ -12,12 +14,12 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "abxpkg";
-  version = "1.13.35";
+  version = "1.13.214";
   pyproject = true;
 
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-sKGlEx/l4Nmgt86yhD0vykfQmS3Jd52tY9UUBLMtaJE=";
+    hash = "sha256-8cPqiX1UyRPcngUPwpLqwxGAeg2WXpzTHUUkN2oCRVg=";
   };
 
   build-system = [
@@ -25,6 +27,8 @@ buildPythonPackage (finalAttrs: {
   ];
 
   dependencies = [
+    click
+    packaging
     platformdirs
     pydantic
     rich-click
