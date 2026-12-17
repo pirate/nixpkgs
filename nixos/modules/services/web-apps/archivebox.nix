@@ -17,6 +17,14 @@ let
     types
     ;
 
+  # Only pass a server argument for an explicit listen option. Otherwise
+  # ArchiveBox reads BIND_ADDR from its own configuration.
+  explicitBind = cfg.listenAddress != null || cfg.port != null;
+  listenAddress = lib.defaultTo "127.0.0.1" cfg.listenAddress;
+  port = lib.defaultTo 5797 cfg.port;
+  bind = "${listenAddress}:${toString port}";
+  proxyAddress = if explicitBind then bind else lib.defaultTo bind (cfg.settings.BIND_ADDR or null);
+
   # Build the final archivebox package with any user-supplied extra packages
   finalPackage = cfg.package.override {
     extraPackages = cfg.extraPackages;
@@ -35,14 +43,14 @@ in
     };
 
     listenAddress = mkOption {
-      type = types.str;
-      default = "127.0.0.1";
+      type = types.nullOr types.str;
+      default = null;
       description = "IP address to bind the ArchiveBox server to.";
     };
 
     port = mkOption {
-      type = types.port;
-      default = 8000;
+      type = types.nullOr types.port;
+      default = null;
       description = "Port for the ArchiveBox server to listen on.";
     };
 
@@ -122,7 +130,7 @@ in
           {option}`services.archivebox.nginx.domain` that proxies to the local
           ArchiveBox server.
 
-          For the default `safe-subdomains-fullreplay` security mode you will also
+          For the `safe-subdomains-fullreplay` security mode you will also
           need a wildcard DNS entry (`*.domain`) pointing to the same host so that
           snapshot subdomains resolve correctly.
         '';
@@ -179,7 +187,8 @@ in
         EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
 
         ExecStartPre = "${lib.getExe finalPackage} init --quick";
-        ExecStart = "${lib.getExe finalPackage} server ${cfg.listenAddress}:${toString cfg.port}";
+        ExecStart =
+          "${lib.getExe finalPackage} server" + lib.optionalString explicitBind " ${lib.escapeShellArg bind}";
         Restart = "on-failure";
         RestartSec = "5s";
 
@@ -236,7 +245,7 @@ in
       enable = true;
       virtualHosts.${cfg.nginx.domain} = {
         locations."/" = {
-          proxyPass = "http://${cfg.listenAddress}:${toString cfg.port}";
+          proxyPass = "http://${proxyAddress}";
           proxyWebsockets = true;
           extraConfig = ''
             proxy_set_header Host $host;
