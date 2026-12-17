@@ -95,7 +95,7 @@ let
     '';
 
     passthru = {
-      inherit browsersJSON;
+      inherit browsersJSON playwright;
       selectBrowsers = browsers;
       browsers = browsers { };
       browsers-chromium = browsers {

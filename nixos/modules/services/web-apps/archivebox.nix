@@ -99,32 +99,6 @@ in
             default = false;
             description = "Allow unauthenticated users to submit new URLs for archiving.";
           };
-          SEARCH_BACKEND_ENGINE = mkOption {
-            type = types.enum [
-              "ripgrep"
-              "sonic"
-            ];
-            default = "ripgrep";
-            description = ''
-              Full-text search backend.
-
-              - `ripgrep`: Simple grep-based search (default). No additional services required.
-              - `sonic`: A faster, dedicated search server. Also set
-                `SEARCH_BACKEND_SONIC_ENABLED = true` and provide Sonic's executable and
-                credentials. Put secrets such as `SEARCH_BACKEND_HOST_NAME` and
-                `SEARCH_BACKEND_PASSWORD` in {option}`services.archivebox.environmentFile`.
-            '';
-          };
-          SEARCH_BACKEND_SONIC_ENABLED = mkOption {
-            type = types.bool;
-            default = false;
-            description = ''
-              Start ArchiveBox's optional Sonic search backend. Disabled by default so the
-              service does not try to install Sonic at runtime; enable it when configuring
-              `SEARCH_BACKEND_ENGINE = "sonic"` and provide the executable through the
-              service's package environment.
-            '';
-          };
           TIMEOUT = mkOption {
             type = types.int;
             default = 60;
@@ -242,9 +216,6 @@ in
       environment = {
         DATA_DIR = cfg.dataDir;
         BIND_ADDR = "${cfg.listenAddress}:${toString cfg.port}";
-        # Upstream enables Sonic by default and may try to install it at runtime.
-        # The NixOS module defaults to ripgrep and keeps service startup offline.
-        SEARCH_BACKEND_SONIC_ENABLED = "False";
       }
       // builtins.listToAttrs (
         lib.mapAttrsToList (

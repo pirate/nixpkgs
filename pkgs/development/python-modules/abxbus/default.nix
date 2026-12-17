@@ -11,20 +11,13 @@
 
 buildPythonPackage (finalAttrs: {
   pname = "abxbus";
-  version = "2.5.74";
+  version = "2.5.109";
   pyproject = true;
 
   src = fetchPypi {
     inherit (finalAttrs) pname version;
-    hash = "sha256-0+nmCXBN2v3xuTXuAlR4lWvFzV8ZJTx4huDFYctgusM=";
+    hash = "sha256-S2FWFEE9Z9giFvbj7tK3y7Ie6G/EA78FV+0wO5VNWBA=";
   };
-
-  postPatch = ''
-    # Relax upstream build-system and runtime pins to use nixpkgs versions
-    substituteInPlace pyproject.toml \
-      --replace-fail '"uv_build>=0.11.11,<0.12.0"' '"uv_build"' \
-      --replace-fail '"pydantic>=2.13.4"' '"pydantic>=2.0.0"'
-  '';
 
   build-system = [
     uv-build
