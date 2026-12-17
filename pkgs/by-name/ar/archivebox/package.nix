@@ -25,6 +25,11 @@
   gallery-dl,
   defuddle,
   readability-extractor,
+  abxbus-js,
+  mercury-parser,
+  papers-dl,
+  podcast-archiver,
+  sharepoint-to-text,
   playwright-driver,
   opentimestamps-client,
   opendataloader-pdf,
@@ -167,7 +172,7 @@ python.pkgs.buildPythonApplication (finalAttrs: {
         unzip
         ripgrep
         nodejs
-        # Match abxpkg’s pnpm major. Mercury 3.1.2 uses two Git dependencies.
+        # Match abxpkg’s pnpm major for optional browser dependencies.
         pnpm_10
         gnused
         uv
@@ -178,6 +183,10 @@ python.pkgs.buildPythonApplication (finalAttrs: {
         defuddle
         readability-extractor
         forum-dl
+        mercury-parser
+        papers-dl
+        podcast-archiver
+        sharepoint-to-text
         python3.pkgs.trafilatura
         opentimestamps-client
       ]
@@ -201,7 +210,10 @@ python.pkgs.buildPythonApplication (finalAttrs: {
     "--prefix"
     "NODE_PATH"
     ":"
-    "${playwright-driver.playwright}/lib/node_modules"
+    (lib.makeSearchPath "lib/node_modules" [
+      abxbus-js
+      playwright-driver.playwright
+    ])
     "--set-default"
     "ARCHIVEBOX_COMMIT_HASH"
     finalAttrs.src.rev
